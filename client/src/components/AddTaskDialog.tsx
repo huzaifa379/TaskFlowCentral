@@ -120,7 +120,24 @@ export function AddTaskDialog({ open, onOpenChange }: AddTaskDialogProps) {
             Fill in the details below to submit a new task
           </DialogDescription>
         </DialogHeader>
-        <Form {...form}>
+        {settings && !settings.taskSubmissionEnabled ? (
+          <div className="py-8 text-center">
+            <div className="mx-auto w-16 h-16 bg-amber-100 rounded-full flex items-center justify-center mb-4">
+              <X className="w-8 h-8 text-amber-600" />
+            </div>
+            <h3 className="text-xl font-semibold mb-2">Task Submission Disabled</h3>
+            <p className="text-muted-foreground mb-6">
+              Task submission is currently disabled by the administrator. Please try again later.
+            </p>
+            <Button
+              onClick={() => onOpenChange(false)}
+              data-testid="button-close-disabled"
+            >
+              Close
+            </Button>
+          </div>
+        ) : (
+          <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
             <FormField
               control={form.control}
@@ -274,6 +291,7 @@ export function AddTaskDialog({ open, onOpenChange }: AddTaskDialogProps) {
             </div>
           </form>
         </Form>
+        )}
       </DialogContent>
     </Dialog>
   );
