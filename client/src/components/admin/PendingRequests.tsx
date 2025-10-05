@@ -134,7 +134,7 @@ export function PendingRequests() {
               <div className="flex gap-2 pt-3">
                 <Button
                   onClick={() => setConfirmAction({ userId: user.id, action: "approve" })}
-                  className="flex-1 gap-2 bg-green-600 hover:bg-green-700 text-white"
+                  className="flex-1 gap-2 bg-green-600 hover:bg-green-700 text-white border-green-600"
                   data-testid={`button-approve-${user.id}`}
                 >
                   <Check className="w-4 h-4" />
@@ -142,8 +142,7 @@ export function PendingRequests() {
                 </Button>
                 <Button
                   onClick={() => setConfirmAction({ userId: user.id, action: "reject" })}
-                  variant="outline"
-                  className="flex-1 gap-2"
+                  className="flex-1 gap-2 bg-red-600 hover:bg-red-700 text-white border-red-600"
                   data-testid={`button-reject-${user.id}`}
                 >
                   <X className="w-4 h-4" />
