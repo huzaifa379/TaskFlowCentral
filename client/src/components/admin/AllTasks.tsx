@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
-import { Trash2, Search, Mail, Phone, Calendar, FileText, Download, Eye } from "lucide-react";
+import { Trash2, Search, Mail, Phone, Calendar, FileText, Download, Eye, Loader2 } from "lucide-react";
 import type { Task } from "@shared/schema";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { format } from "date-fns";
@@ -17,6 +17,8 @@ export function AllTasks() {
   const [searchQuery, setSearchQuery] = useState("");
   const [deleteTaskId, setDeleteTaskId] = useState<string | null>(null);
   const [viewingPdf, setViewingPdf] = useState<string | null>(null);
+  const [pdfBlobUrl, setPdfBlobUrl] = useState<string | null>(null);
+  const [loadingPdf, setLoadingPdf] = useState(false);
 
   const { data: tasks, isLoading } = useQuery<Task[]>({
     queryKey: ["/api/tasks"],
@@ -40,6 +42,44 @@ export function AllTasks() {
       setDeleteTaskId(null);
     },
   });
+
+  useEffect(() => {
+    if (viewingPdf) {
+      setLoadingPdf(true);
+      const token = getAuthToken();
+      
+      fetch(`/api/files/${viewingPdf}`, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      })
+        .then((response) => response.blob())
+        .then((blob) => {
+          const url = window.URL.createObjectURL(blob);
+          setPdfBlobUrl(url);
+          setLoadingPdf(false);
+        })
+        .catch(() => {
+          toast({
+            title: "Failed to load PDF",
+            variant: "destructive",
+          });
+          setViewingPdf(null);
+          setLoadingPdf(false);
+        });
+    } else {
+      if (pdfBlobUrl) {
+        window.URL.revokeObjectURL(pdfBlobUrl);
+        setPdfBlobUrl(null);
+      }
+    }
+
+    return () => {
+      if (pdfBlobUrl) {
+        window.URL.revokeObjectURL(pdfBlobUrl);
+      }
+    };
+  }, [viewingPdf]);
 
   function handleDelete() {
     if (deleteTaskId) {
@@ -223,15 +263,20 @@ export function AllTasks() {
           <DialogHeader>
             <DialogTitle>PDF Viewer</DialogTitle>
           </DialogHeader>
-          <div className="flex-1 overflow-hidden">
-            {viewingPdf && (
+          <div className="flex-1 overflow-hidden flex items-center justify-center">
+            {loadingPdf ? (
+              <div className="flex items-center gap-2 text-muted-foreground">
+                <Loader2 className="w-6 h-6 animate-spin" />
+                <span>Loading PDF...</span>
+              </div>
+            ) : pdfBlobUrl ? (
               <iframe
-                src={`/api/files/${viewingPdf}`}
+                src={pdfBlobUrl}
                 className="w-full h-full border rounded"
                 title="PDF Viewer"
                 data-testid="pdf-viewer"
               />
-            )}
+            ) : null}
           </div>
         </DialogContent>
       </Dialog>
