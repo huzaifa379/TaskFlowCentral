@@ -10,6 +10,7 @@ export const users = pgTable("users", {
   email: text("email").notNull().unique(),
   password: text("password").notNull(),
   role: text("role").notNull().default("member"),
+  isOwner: boolean("is_owner").notNull().default(false),
   status: text("status").notNull().default("pending"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
@@ -28,6 +29,7 @@ export const tasks = pgTable("tasks", {
 export const appSettings = pgTable("app_settings", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   noteFeatureEnabled: boolean("note_feature_enabled").notNull().default(true),
+  taskSubmissionEnabled: boolean("task_submission_enabled").notNull().default(true),
 });
 
 export const insertUserSchema = createInsertSchema(users).pick({

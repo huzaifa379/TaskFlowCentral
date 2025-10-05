@@ -19,7 +19,7 @@ export interface IStorage {
   getTasksByUserId(userId: string): Promise<Task[]>;
 
   getSettings(): Promise<AppSettings>;
-  updateSettings(noteFeatureEnabled: boolean): Promise<void>;
+  updateSettings(noteFeatureEnabled: boolean, taskSubmissionEnabled: boolean): Promise<void>;
 }
 
 export class MemStorage implements IStorage {
@@ -34,6 +34,7 @@ export class MemStorage implements IStorage {
     this.settings = {
       id: randomUUID(),
       noteFeatureEnabled: true,
+      taskSubmissionEnabled: true,
     };
 
     const adminId = randomUUID();
@@ -44,6 +45,7 @@ export class MemStorage implements IStorage {
       email: "admin@tasksubmit.com",
       password: "$2b$10$6R2lgAuNcEmGBjU/24TTfeLJkW2xzf7Wuh0ceSvzMb9KCvCaKXwfe",
       role: "admin",
+      isOwner: true,
       status: "approved",
       createdAt: new Date(),
     };
@@ -146,8 +148,9 @@ export class MemStorage implements IStorage {
     return this.settings;
   }
 
-  async updateSettings(noteFeatureEnabled: boolean): Promise<void> {
+  async updateSettings(noteFeatureEnabled: boolean, taskSubmissionEnabled: boolean): Promise<void> {
     this.settings.noteFeatureEnabled = noteFeatureEnabled;
+    this.settings.taskSubmissionEnabled = taskSubmissionEnabled;
   }
 }
 
