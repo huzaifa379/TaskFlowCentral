@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
-import { Trash2, Search, Mail, Phone, Users } from "lucide-react";
+import { Trash2, Search, Mail, Phone, Users, UserCog, ShieldCheck } from "lucide-react";
 import type { User } from "@shared/schema";
 import { StatusBadge } from "@/components/StatusBadge";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
@@ -15,6 +15,7 @@ export function AllMembers() {
   const { toast } = useToast();
   const [searchQuery, setSearchQuery] = useState("");
   const [deleteUserId, setDeleteUserId] = useState<string | null>(null);
+  const [roleChangeAction, setRoleChangeAction] = useState<{ userId: string; newRole: string; userName: string } | null>(null);
 
   const { data: users, isLoading } = useQuery<User[]>({
     queryKey: ["/api/users"],
@@ -40,9 +41,35 @@ export function AllMembers() {
     },
   });
 
+  const roleChangeMutation = useMutation({
+    mutationFn: ({ userId, role }: { userId: string; role: string }) => 
+      apiRequest("PUT", `/api/users/${userId}/role`, { role }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/users"] });
+      toast({
+        title: "Role updated",
+        description: "User role has been updated successfully.",
+      });
+      setRoleChangeAction(null);
+    },
+    onError: () => {
+      toast({
+        title: "Failed to update role",
+        variant: "destructive",
+      });
+      setRoleChangeAction(null);
+    },
+  });
+
   function handleDelete() {
     if (deleteUserId) {
       deleteMutation.mutate(deleteUserId);
+    }
+  }
+
+  function handleRoleChange() {
+    if (roleChangeAction) {
+      roleChangeMutation.mutate({ userId: roleChangeAction.userId, role: roleChangeAction.newRole });
     }
   }
 
@@ -132,17 +159,42 @@ export function AllMembers() {
                         Registered: {format(new Date(user.createdAt), "MMM d, yyyy")}
                       </p>
                     </div>
-                    {user.role !== "admin" && (
-                      <Button
-                        variant="outline"
-                        size="icon"
-                        onClick={() => setDeleteUserId(user.id)}
-                        data-testid={`button-delete-member-${user.id}`}
-                        className="flex-shrink-0"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </Button>
-                    )}
+                    <div className="flex gap-2 flex-shrink-0">
+                      {user.role === "member" ? (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => setRoleChangeAction({ userId: user.id, newRole: "admin", userName: user.fullName })}
+                          data-testid={`button-promote-${user.id}`}
+                          className="gap-2"
+                        >
+                          <ShieldCheck className="w-4 h-4" />
+                          Make Admin
+                        </Button>
+                      ) : (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => setRoleChangeAction({ userId: user.id, newRole: "member", userName: user.fullName })}
+                          data-testid={`button-demote-${user.id}`}
+                          className="gap-2"
+                        >
+                          <UserCog className="w-4 h-4" />
+                          Remove Admin
+                        </Button>
+                      )}
+                      {user.role !== "admin" && (
+                        <Button
+                          variant="outline"
+                          size="icon"
+                          onClick={() => setDeleteUserId(user.id)}
+                          data-testid={`button-delete-member-${user.id}`}
+                          className="bg-red-600 hover:bg-red-700 text-white border-red-600"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </Button>
+                      )}
+                    </div>
                   </div>
                 </CardContent>
               </Card>
@@ -159,6 +211,20 @@ export function AllMembers() {
         description="Are you sure you want to delete this user? All their tasks will also be deleted. This action cannot be undone."
         confirmText="Delete"
         isLoading={deleteMutation.isPending}
+      />
+
+      <ConfirmDialog
+        open={!!roleChangeAction}
+        onOpenChange={(open) => !open && setRoleChangeAction(null)}
+        onConfirm={handleRoleChange}
+        title={roleChangeAction?.newRole === "admin" ? "Promote to Admin" : "Remove Admin Role"}
+        description={
+          roleChangeAction?.newRole === "admin"
+            ? `Are you sure you want to promote ${roleChangeAction?.userName} to admin? They will have full access to the admin dashboard.`
+            : `Are you sure you want to remove admin role from ${roleChangeAction?.userName}? They will only have member access.`
+        }
+        confirmText={roleChangeAction?.newRole === "admin" ? "Promote" : "Demote"}
+        isLoading={roleChangeMutation.isPending}
       />
     </>
   );

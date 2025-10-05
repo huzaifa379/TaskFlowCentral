@@ -160,6 +160,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.put("/api/users/:id/role", authenticateToken, requireAdmin, async (req, res) => {
+    try {
+      const { id } = req.params;
+      const { role } = req.body;
+      
+      if (role !== "admin" && role !== "member") {
+        return res.status(400).json({ message: "Invalid role" });
+      }
+      
+      await storage.updateUserRole(id, role);
+      res.json({ message: "User role updated successfully" });
+    } catch (error: any) {
+      res.status(500).json({ message: "Failed to update user role" });
+    }
+  });
+
   app.delete("/api/users/:id", authenticateToken, requireAdmin, async (req, res) => {
     try {
       const { id } = req.params;
