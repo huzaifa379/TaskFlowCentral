@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { Upload, X, Plus } from "lucide-react";
+import { getAuthUser, setAuthUser } from "@/lib/auth";
 
 interface AddTaskDialogProps {
   open: boolean;
@@ -78,6 +79,12 @@ export function AddTaskDialog({ open, onOpenChange }: AddTaskDialogProps) {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/tasks/my-tasks"] });
+      
+      const currentUser = getAuthUser();
+      if (currentUser) {
+        setAuthUser({ ...currentUser, hasSubmittedTask: true });
+      }
+      
       toast({
         title: "Task submitted",
         description: "Your task has been submitted successfully.",

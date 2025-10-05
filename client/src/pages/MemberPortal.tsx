@@ -86,15 +86,17 @@ export default function MemberPortal() {
               View and manage your submitted tasks
             </p>
           </div>
-          <Button
-            onClick={() => setShowAddTask(true)}
-            data-testid="button-add-task"
-            size="lg"
-            className="gap-2 h-11"
-          >
-            <Plus className="w-5 h-5" />
-            Add Task
-          </Button>
+          {!user?.hasSubmittedTask && (
+            <Button
+              onClick={() => setShowAddTask(true)}
+              data-testid="button-add-task"
+              size="lg"
+              className="gap-2 h-11"
+            >
+              <Plus className="w-5 h-5" />
+              Add Task
+            </Button>
+          )}
         </div>
 
         {isLoading ? (
@@ -177,16 +179,20 @@ export default function MemberPortal() {
               </div>
               <h3 className="text-xl font-semibold mb-2">No tasks yet</h3>
               <p className="text-muted-foreground mb-6">
-                Click the "Add Task" button to submit your first task
+                {user?.hasSubmittedTask 
+                  ? "Your submitted tasks will appear here"
+                  : "Click the \"Add Task\" button to submit your first task"}
               </p>
-              <Button
-                onClick={() => setShowAddTask(true)}
-                data-testid="button-add-first-task"
-                className="gap-2 h-11"
-              >
-                <Plus className="w-5 h-5" />
-                Add Your First Task
-              </Button>
+              {!user?.hasSubmittedTask && (
+                <Button
+                  onClick={() => setShowAddTask(true)}
+                  data-testid="button-add-first-task"
+                  className="gap-2 h-11"
+                >
+                  <Plus className="w-5 h-5" />
+                  Add Your First Task
+                </Button>
+              )}
             </CardContent>
           </Card>
         )}
