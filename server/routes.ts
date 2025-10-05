@@ -94,6 +94,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         whatsappNumber: user.whatsappNumber,
         email: user.email,
         role: user.role,
+        isOwner: user.isOwner,
         status: user.status,
         createdAt: user.createdAt,
       };
@@ -113,6 +114,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         whatsappNumber: user.whatsappNumber,
         email: user.email,
         role: user.role,
+        isOwner: user.isOwner,
         status: user.status,
         createdAt: user.createdAt,
       }));
@@ -131,6 +133,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         whatsappNumber: user.whatsappNumber,
         email: user.email,
         role: user.role,
+        isOwner: user.isOwner,
         status: user.status,
         createdAt: user.createdAt,
       }));
@@ -169,13 +172,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ message: "Invalid role" });
       }
       
+      const currentUser = await storage.getUser(req.user!.id);
+      if (!currentUser?.isOwner) {
+        return res.status(403).json({ message: "Only the owner can change user roles" });
+      }
+      
       const targetUser = await storage.getUser(id);
       if (!targetUser) {
         return res.status(404).json({ message: "User not found" });
       }
       
-      if (req.user?.id === id && role === "member") {
-        return res.status(403).json({ message: "You cannot demote yourself" });
+      if (targetUser.isOwner) {
+        return res.status(403).json({ message: "Cannot change owner role" });
       }
       
       await storage.updateUserRole(id, role);
@@ -223,6 +231,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       const settings = await storage.getSettings();
+      
+      if (!settings.taskSubmissionEnabled) {
+        return res.status(403).json({ message: "Task submission is currently disabled" });
+      }
       
       if (!settings.noteFeatureEnabled && req.body.note) {
         return res.status(400).json({ message: "Note feature is currently disabled" });
@@ -283,10 +295,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.put("/api/settings", authenticateToken, requireAdmin, async (req, res) => {
+  app.put("/api/settings", authenticateToken, requireAdmin, async (req: AuthRequest, res) => {
     try {
-      const { noteFeatureEnabled } = req.body;
-      await storage.updateSettings(noteFeatureEnabled);
+      const currentUser = await storage.getUser(req.user!.id);
+      if (!currentUser?.isOwner) {
+        return res.status(403).json({ message: "Only the owner can update settings" });
+      }
+
+      const { noteFeatureEnabled, taskSubmissionEnabled } = req.body;
+      await storage.updateSettings(
+        noteFeatureEnabled !== undefined ? noteFeatureEnabled : (await storage.getSettings()).noteFeatureEnabled,
+        taskSubmissionEnabled !== undefined ? taskSubmissionEnabled : (await storage.getSettings()).taskSubmissionEnabled
+      );
       res.json({ message: "Settings updated successfully" });
     } catch (error: any) {
       res.status(500).json({ message: "Failed to update settings" });
