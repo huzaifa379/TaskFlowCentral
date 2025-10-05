@@ -225,7 +225,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/tasks", authenticateToken, upload.array("files", 10), async (req: AuthRequest, res) => {
+  app.post("/api/tasks", authenticateToken, upload.array("files", 50), async (req: AuthRequest, res) => {
     try {
       if (!req.user) {
         return res.status(401).json({ message: "Unauthorized" });
@@ -241,15 +241,27 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ message: "Note feature is currently disabled" });
       }
 
+      const pdfSectionsData = req.body.pdfSections ? JSON.parse(req.body.pdfSections) : [];
+      
       const validatedData = insertTaskSchema.parse({
         fullName: req.body.fullName,
         whatsappNumber: req.body.whatsappNumber,
         gmail: req.body.gmail,
         note: req.body.note || "",
+        pdfSections: pdfSectionsData,
       });
 
       const files = (req.files as Express.Multer.File[]) || [];
-      const filePaths = files.map((file) => file.filename);
+      const pdfSections = pdfSectionsData.map((section: any, index: number) => {
+        const sectionFiles = files
+          .filter((file) => file.fieldname === `section_${index}`)
+          .map((file) => file.filename);
+        
+        return {
+          heading: section.heading,
+          files: sectionFiles,
+        };
+      });
 
       const task = await storage.createTask({
         userId: req.user.id,
@@ -257,7 +269,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         whatsappNumber: validatedData.whatsappNumber,
         gmail: validatedData.gmail,
         note: settings.noteFeatureEnabled ? (validatedData.note || null) : null,
-        files: filePaths,
+        pdfSections: pdfSections,
       });
 
       res.status(201).json(task);
@@ -271,12 +283,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const { id } = req.params;
       const task = await storage.getTask(id);
       
-      if (task && task.files) {
-        task.files.forEach((filename) => {
-          const filePath = path.join(uploadsDir, filename);
-          if (fs.existsSync(filePath)) {
-            fs.unlinkSync(filePath);
-          }
+      if (task && task.pdfSections) {
+        task.pdfSections.forEach((section) => {
+          section.files.forEach((filename) => {
+            const filePath = path.join(uploadsDir, filename);
+            if (fs.existsSync(filePath)) {
+              fs.unlinkSync(filePath);
+            }
+          });
         });
       }
 

@@ -123,6 +123,7 @@ export class MemStorage implements IStorage {
       ...taskData,
       id,
       createdAt: new Date(),
+      pdfSections: taskData.pdfSections || [],
     };
     this.tasks.set(id, task);
     return task;
