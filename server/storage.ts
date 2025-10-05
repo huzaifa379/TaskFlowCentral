@@ -40,10 +40,10 @@ export class MemStorage implements IStorage {
     const adminId = randomUUID();
     const adminUser: User = {
       id: adminId,
-      fullName: "Admin User",
-      whatsappNumber: "+1234567890",
-      email: "admin@tasksubmit.com",
-      password: "$2b$10$6R2lgAuNcEmGBjU/24TTfeLJkW2xzf7Wuh0ceSvzMb9KCvCaKXwfe",
+      fullName: "Huzaifa Abbasi",
+      whatsappNumber: "+923001234567",
+      email: "huzaifaabbasi057@gmail.com",
+      password: "$2b$10$x34n2w4TfretRWejqUm9h.dS6ZGgiEBp1bBxlAHqjLvJG7mECCkIO",
       role: "admin",
       isOwner: true,
       status: "approved",
