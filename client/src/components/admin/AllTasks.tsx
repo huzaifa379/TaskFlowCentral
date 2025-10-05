@@ -214,34 +214,45 @@ export function AllTasks() {
                       <p className="text-sm text-muted-foreground line-clamp-3">{task.note}</p>
                     </div>
                   )}
-                  {task.files && task.files.length > 0 && (
+                  {task.pdfSections && task.pdfSections.length > 0 && (
                     <div className="pt-2 border-t">
-                      <p className="text-xs font-medium text-muted-foreground mb-1">
-                        Attachments ({task.files.length})
+                      <p className="text-xs font-medium text-muted-foreground mb-2">
+                        PDF Sections
                       </p>
-                      <div className="flex flex-col gap-2">
-                        {task.files.map((file, idx) => (
-                          <div key={idx} className="flex gap-2">
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              onClick={() => setViewingPdf(file)}
-                              data-testid={`button-view-file-${idx}`}
-                              className="justify-start gap-2 h-auto py-2 text-xs flex-1 bg-green-600 hover:bg-green-700 text-white border-green-600"
-                            >
-                              <Eye className="w-3 h-3 flex-shrink-0" />
-                              <span className="truncate">View</span>
-                            </Button>
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              onClick={() => handleDownloadFile(file)}
-                              data-testid={`button-download-file-${idx}`}
-                              className="justify-start gap-2 h-auto py-2 text-xs flex-1"
-                            >
-                              <Download className="w-3 h-3 flex-shrink-0" />
-                              <span className="truncate">Download</span>
-                            </Button>
+                      <div className="space-y-3">
+                        {task.pdfSections.map((section, sectionIdx) => (
+                          <div key={sectionIdx} className="space-y-2">
+                            <h4 className="text-sm font-semibold text-foreground">
+                              {section.heading}
+                            </h4>
+                            {section.files.length > 0 && (
+                              <div className="flex flex-col gap-2 pl-2">
+                                {section.files.map((file, fileIdx) => (
+                                  <div key={fileIdx} className="flex gap-2">
+                                    <Button
+                                      variant="outline"
+                                      size="sm"
+                                      onClick={() => setViewingPdf(file)}
+                                      data-testid={`button-view-file-${sectionIdx}-${fileIdx}`}
+                                      className="justify-start gap-2 h-auto py-2 text-xs flex-1 bg-green-600 hover:bg-green-700 text-white border-green-600"
+                                    >
+                                      <Eye className="w-3 h-3 flex-shrink-0" />
+                                      <span className="truncate">View</span>
+                                    </Button>
+                                    <Button
+                                      variant="outline"
+                                      size="sm"
+                                      onClick={() => handleDownloadFile(file)}
+                                      data-testid={`button-download-file-${sectionIdx}-${fileIdx}`}
+                                      className="justify-start gap-2 h-auto py-2 text-xs flex-1"
+                                    >
+                                      <Download className="w-3 h-3 flex-shrink-0" />
+                                      <span className="truncate">Download</span>
+                                    </Button>
+                                  </div>
+                                ))}
+                              </div>
+                            )}
                           </div>
                         ))}
                       </div>
