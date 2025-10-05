@@ -165,6 +165,11 @@ export function PendingRequests() {
             : "Are you sure you want to reject this user? This action cannot be undone."
         }
         confirmText={confirmAction?.action === "approve" ? "Approve" : "Reject"}
+        confirmButtonClassName={
+          confirmAction?.action === "approve"
+            ? "bg-green-600 hover:bg-green-700 text-white border-green-600"
+            : "bg-red-600 hover:bg-red-700 text-white border-red-600"
+        }
         isLoading={approveMutation.isPending || rejectMutation.isPending}
       />
     </>

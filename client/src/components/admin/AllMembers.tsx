@@ -256,6 +256,7 @@ export function AllMembers() {
         title="Delete User"
         description="Are you sure you want to delete this user? All their tasks will also be deleted. This action cannot be undone."
         confirmText="Delete"
+        confirmButtonClassName="bg-red-600 hover:bg-red-700 text-white border-red-600"
         isLoading={deleteMutation.isPending}
       />
 
@@ -270,6 +271,11 @@ export function AllMembers() {
             : `Are you sure you want to remove admin role from ${roleChangeAction?.userName}? They will only have member access.`
         }
         confirmText={roleChangeAction?.newRole === "admin" ? "Promote" : "Demote"}
+        confirmButtonClassName={
+          roleChangeAction?.newRole === "admin"
+            ? "bg-green-600 hover:bg-green-700 text-white border-green-600"
+            : "bg-red-600 hover:bg-red-700 text-white border-red-600"
+        }
         isLoading={roleChangeMutation.isPending}
       />
     </>

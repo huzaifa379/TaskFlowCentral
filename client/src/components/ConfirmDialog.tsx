@@ -17,6 +17,7 @@ interface ConfirmDialogProps {
   description: string;
   confirmText?: string;
   cancelText?: string;
+  confirmButtonClassName?: string;
 }
 
 export function ConfirmDialog({
@@ -28,6 +29,7 @@ export function ConfirmDialog({
   confirmText = "Confirm",
   cancelText = "Cancel",
   isLoading = false,
+  confirmButtonClassName = "bg-destructive text-destructive-foreground hover:bg-destructive/90",
 }: ConfirmDialogProps & { isLoading?: boolean }) {
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
@@ -46,7 +48,7 @@ export function ConfirmDialog({
             data-testid="button-confirm"
             onClick={onConfirm}
             disabled={isLoading}
-            className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            className={confirmButtonClassName}
           >
             {isLoading ? "Processing..." : confirmText}
           </AlertDialogAction>

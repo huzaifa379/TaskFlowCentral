@@ -272,6 +272,7 @@ export function AllTasks() {
         title="Delete Task"
         description="Are you sure you want to delete this task? This action cannot be undone."
         confirmText="Delete"
+        confirmButtonClassName="bg-red-600 hover:bg-red-700 text-white border-red-600"
         isLoading={deleteMutation.isPending}
       />
 
