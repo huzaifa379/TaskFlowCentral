@@ -53,9 +53,15 @@ export function AllTasks() {
           Authorization: `Bearer ${token}`,
         },
       })
-        .then((response) => response.blob())
+        .then((response) => {
+          if (!response.ok) {
+            throw new Error('Failed to fetch PDF');
+          }
+          return response.blob();
+        })
         .then((blob) => {
-          const url = window.URL.createObjectURL(blob);
+          const pdfBlob = new Blob([blob], { type: 'application/pdf' });
+          const url = window.URL.createObjectURL(pdfBlob);
           setPdfBlobUrl(url);
           setLoadingPdf(false);
         })
@@ -271,10 +277,11 @@ export function AllTasks() {
               </div>
             ) : pdfBlobUrl ? (
               <iframe
-                src={pdfBlobUrl}
+                src={`${pdfBlobUrl}#toolbar=0`}
                 className="w-full h-full border rounded"
                 title="PDF Viewer"
                 data-testid="pdf-viewer"
+                allow="fullscreen"
               />
             ) : null}
           </div>
