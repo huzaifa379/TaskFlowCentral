@@ -225,7 +225,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/tasks", authenticateToken, upload.array("files", 50), async (req: AuthRequest, res) => {
+  app.post("/api/tasks", authenticateToken, upload.any(), async (req: AuthRequest, res) => {
     try {
       if (!req.user) {
         return res.status(401).json({ message: "Unauthorized" });
