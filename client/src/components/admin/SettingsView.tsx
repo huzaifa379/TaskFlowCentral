@@ -15,18 +15,19 @@ export function SettingsView() {
   });
 
   const updateSettings = useMutation({
-    mutationFn: (noteFeatureEnabled: boolean) =>
-      apiRequest("PUT", "/api/settings", { noteFeatureEnabled }),
+    mutationFn: (updatedSettings: Partial<AppSettings>) =>
+      apiRequest("PUT", "/api/settings", updatedSettings),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/settings"] });
       toast({
         title: "Settings updated",
-        description: "The note feature has been updated successfully.",
+        description: "Settings have been updated successfully.",
       });
     },
-    onError: () => {
+    onError: (error: any) => {
       toast({
         title: "Failed to update settings",
+        description: error.message || "An error occurred while updating settings.",
         variant: "destructive",
       });
     },
@@ -65,6 +66,23 @@ export function SettingsView() {
         <CardContent className="space-y-6">
           <div className="flex items-center justify-between p-4 border rounded-lg bg-muted/30">
             <div className="space-y-1 flex-1">
+              <Label htmlFor="task-submission" className="text-base font-medium cursor-pointer">
+                Enable Task Submission
+              </Label>
+              <p className="text-sm text-muted-foreground">
+                Allow members to submit new tasks
+              </p>
+            </div>
+            <Switch
+              id="task-submission"
+              checked={settings?.taskSubmissionEnabled ?? true}
+              onCheckedChange={(checked) => updateSettings.mutate({ taskSubmissionEnabled: checked })}
+              data-testid="switch-task-submission"
+              disabled={updateSettings.isPending}
+            />
+          </div>
+          <div className="flex items-center justify-between p-4 border rounded-lg bg-muted/30">
+            <div className="space-y-1 flex-1">
               <Label htmlFor="note-feature" className="text-base font-medium cursor-pointer">
                 Enable Additional Note Feature
               </Label>
@@ -75,7 +93,7 @@ export function SettingsView() {
             <Switch
               id="note-feature"
               checked={settings?.noteFeatureEnabled ?? true}
-              onCheckedChange={(checked) => updateSettings.mutate(checked)}
+              onCheckedChange={(checked) => updateSettings.mutate({ noteFeatureEnabled: checked })}
               data-testid="switch-note-feature"
               disabled={updateSettings.isPending}
             />
