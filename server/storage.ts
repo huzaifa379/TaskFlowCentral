@@ -7,6 +7,7 @@ export interface IStorage {
   getUserByWhatsapp(whatsappNumber: string): Promise<User | undefined>;
   createUser(user: Omit<User, "id" | "createdAt">): Promise<User>;
   updateUserStatus(id: string, status: string): Promise<void>;
+  updateUserRole(id: string, role: string): Promise<void>;
   deleteUser(id: string): Promise<void>;
   getAllUsers(): Promise<User[]>;
   getPendingUsers(): Promise<User[]>;
@@ -78,6 +79,14 @@ export class MemStorage implements IStorage {
     const user = this.users.get(id);
     if (user) {
       user.status = status;
+      this.users.set(id, user);
+    }
+  }
+
+  async updateUserRole(id: string, role: string): Promise<void> {
+    const user = this.users.get(id);
+    if (user) {
+      user.role = role;
       this.users.set(id, user);
     }
   }
