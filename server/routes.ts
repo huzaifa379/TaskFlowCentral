@@ -231,6 +231,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(401).json({ message: "Unauthorized" });
       }
 
+      const currentUser = await storage.getUser(req.user.id);
+      if (!currentUser) {
+        return res.status(401).json({ message: "User not found" });
+      }
+
+      if (currentUser.hasSubmittedTask) {
+        return res.status(403).json({ message: "You have already submitted a task. Please wait for the owner to reset submissions." });
+      }
+
       const settings = await storage.getSettings();
       
       if (!settings.taskSubmissionEnabled) {
@@ -271,6 +280,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         note: settings.noteFeatureEnabled ? (validatedData.note || null) : null,
         pdfSections: pdfSections,
       });
+
+      await storage.markUserAsSubmitted(req.user.id);
 
       res.status(201).json(task);
     } catch (error: any) {
@@ -320,13 +331,52 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const currentSettings = await storage.getSettings();
       const { noteFeatureEnabled, taskSubmissionEnabled } = req.body;
       
+      const wasSubmissionEnabled = currentSettings.taskSubmissionEnabled;
+      const newSubmissionEnabled = taskSubmissionEnabled !== undefined ? taskSubmissionEnabled : currentSettings.taskSubmissionEnabled;
+      
+      if (wasSubmissionEnabled && !newSubmissionEnabled) {
+        await storage.resetAllSubmissionStatus();
+      }
+      
       await storage.updateSettings(
         noteFeatureEnabled !== undefined ? noteFeatureEnabled : currentSettings.noteFeatureEnabled,
-        taskSubmissionEnabled !== undefined ? taskSubmissionEnabled : currentSettings.taskSubmissionEnabled
+        newSubmissionEnabled
       );
       res.json({ message: "Settings updated successfully" });
     } catch (error: any) {
       res.status(500).json({ message: "Failed to update settings" });
+    }
+  });
+
+  app.post("/api/tasks/clear-member-tasks", authenticateToken, requireAdmin, async (req: AuthRequest, res) => {
+    try {
+      const currentUser = await storage.getUser(req.user!.id);
+      if (!currentUser?.isOwner) {
+        return res.status(403).json({ message: "Only the owner can clear member tasks" });
+      }
+
+      await storage.clearAllMemberTasks();
+      await storage.resetAllSubmissionStatus();
+      
+      res.json({ message: "All member tasks cleared successfully" });
+    } catch (error: any) {
+      res.status(500).json({ message: "Failed to clear member tasks" });
+    }
+  });
+
+  app.post("/api/tasks/clear-all-tasks", authenticateToken, requireAdmin, async (req: AuthRequest, res) => {
+    try {
+      const currentUser = await storage.getUser(req.user!.id);
+      if (!currentUser?.isOwner) {
+        return res.status(403).json({ message: "Only the owner can clear all tasks" });
+      }
+
+      await storage.clearAllTasks();
+      await storage.resetAllSubmissionStatus();
+      
+      res.json({ message: "All tasks cleared successfully" });
+    } catch (error: any) {
+      res.status(500).json({ message: "Failed to clear all tasks" });
     }
   });
 
