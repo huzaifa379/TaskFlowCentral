@@ -141,7 +141,12 @@ export function AllMembers() {
                       <div className="flex items-center gap-2 flex-wrap">
                         <h3 className="font-semibold text-lg">{user.fullName}</h3>
                         <StatusBadge status={user.status as "pending" | "approved" | "rejected"} />
-                        {user.role === "admin" && (
+                        {user.isOwner && (
+                          <span className="text-xs bg-purple-100 text-purple-800 px-2 py-1 rounded-full font-medium">
+                            Owner
+                          </span>
+                        )}
+                        {user.role === "admin" && !user.isOwner && (
                           <span className="text-xs bg-blue-100 text-blue-800 px-2 py-1 rounded-full font-medium">
                             Admin
                           </span>
@@ -162,30 +167,34 @@ export function AllMembers() {
                       </p>
                     </div>
                     <div className="flex gap-2 flex-shrink-0">
-                      {user.role === "member" ? (
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => setRoleChangeAction({ userId: user.id, newRole: "admin", userName: user.fullName })}
-                          data-testid={`button-promote-${user.id}`}
-                          className="gap-2"
-                        >
-                          <ShieldCheck className="w-4 h-4" />
-                          Make Admin
-                        </Button>
-                      ) : user.id !== currentUser?.id ? (
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => setRoleChangeAction({ userId: user.id, newRole: "member", userName: user.fullName })}
-                          data-testid={`button-demote-${user.id}`}
-                          className="gap-2"
-                        >
-                          <UserCog className="w-4 h-4" />
-                          Remove Admin
-                        </Button>
-                      ) : null}
-                      {user.role !== "admin" && (
+                      {currentUser?.isOwner && !user.isOwner && (
+                        <>
+                          {user.role === "member" ? (
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => setRoleChangeAction({ userId: user.id, newRole: "admin", userName: user.fullName })}
+                              data-testid={`button-promote-${user.id}`}
+                              className="gap-2 bg-green-600 hover:bg-green-700 text-white border-green-600"
+                            >
+                              <ShieldCheck className="w-4 h-4" />
+                              Make Admin
+                            </Button>
+                          ) : (
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => setRoleChangeAction({ userId: user.id, newRole: "member", userName: user.fullName })}
+                              data-testid={`button-demote-${user.id}`}
+                              className="gap-2 bg-red-600 hover:bg-red-700 text-white border-red-600"
+                            >
+                              <UserCog className="w-4 h-4" />
+                              Remove Admin
+                            </Button>
+                          )}
+                        </>
+                      )}
+                      {!user.isOwner && user.role !== "admin" && (
                         <Button
                           variant="outline"
                           size="icon"
