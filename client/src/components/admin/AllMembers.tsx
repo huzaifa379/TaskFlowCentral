@@ -12,6 +12,35 @@ import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { format } from "date-fns";
 import { getAuthUser } from "@/lib/auth";
 
+function escapeRegExp(str: string): string {
+  return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function HighlightedText({ text, query }: { text: string; query: string }) {
+  const trimmedQuery = query.trim();
+  
+  if (!trimmedQuery) {
+    return <span>{text}</span>;
+  }
+
+  const escapedQuery = escapeRegExp(trimmedQuery);
+  const parts = text.split(new RegExp(`(${escapedQuery})`, 'gi'));
+  
+  return (
+    <span>
+      {parts.map((part, index) => 
+        part.toLowerCase() === trimmedQuery.toLowerCase() ? (
+          <mark key={index} className="bg-yellow-200 dark:bg-yellow-700 px-0.5 rounded">
+            {part}
+          </mark>
+        ) : (
+          <span key={index}>{part}</span>
+        )
+      )}
+    </span>
+  );
+}
+
 export function AllMembers() {
   const { toast } = useToast();
   const [searchQuery, setSearchQuery] = useState("");
@@ -76,10 +105,12 @@ export function AllMembers() {
   }
 
   const filteredUsers = users?.filter(
-    (user) =>
-      user.fullName.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      user.email.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      user.whatsappNumber.includes(searchQuery)
+    (user) => {
+      const trimmedQuery = searchQuery.trim();
+      return user.fullName.toLowerCase().includes(trimmedQuery.toLowerCase()) ||
+        user.email.toLowerCase().includes(trimmedQuery.toLowerCase()) ||
+        user.whatsappNumber.includes(trimmedQuery);
+    }
   );
 
   if (isLoading) {
@@ -155,11 +186,15 @@ export function AllMembers() {
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-sm">
                         <div className="flex items-center gap-2">
                           <Mail className="w-4 h-4 text-muted-foreground flex-shrink-0" />
-                          <span className="text-muted-foreground break-all">{user.email}</span>
+                          <span className="text-muted-foreground break-all">
+                            <HighlightedText text={user.email} query={searchQuery} />
+                          </span>
                         </div>
                         <div className="flex items-center gap-2">
                           <Phone className="w-4 h-4 text-muted-foreground flex-shrink-0" />
-                          <span className="text-muted-foreground">{user.whatsappNumber}</span>
+                          <span className="text-muted-foreground">
+                            <HighlightedText text={user.whatsappNumber} query={searchQuery} />
+                          </span>
                         </div>
                       </div>
                       <p className="text-xs text-muted-foreground">
