@@ -176,8 +176,8 @@ export default function Register() {
             <p className="text-sm text-muted-foreground">
               Already have an account?{" "}
               <Button
-                variant="link"
-                className="p-0 h-auto font-medium text-primary"
+                variant="ghost"
+                className="p-0 h-auto font-medium text-primary hover:text-primary/80 no-default-hover-elevate"
                 onClick={() => setLocation("/login")}
                 data-testid="link-login"
               >

@@ -10,12 +10,14 @@ import type { User } from "@shared/schema";
 import { StatusBadge } from "@/components/StatusBadge";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { format } from "date-fns";
+import { getAuthUser } from "@/lib/auth";
 
 export function AllMembers() {
   const { toast } = useToast();
   const [searchQuery, setSearchQuery] = useState("");
   const [deleteUserId, setDeleteUserId] = useState<string | null>(null);
   const [roleChangeAction, setRoleChangeAction] = useState<{ userId: string; newRole: string; userName: string } | null>(null);
+  const currentUser = getAuthUser();
 
   const { data: users, isLoading } = useQuery<User[]>({
     queryKey: ["/api/users"],
@@ -171,7 +173,7 @@ export function AllMembers() {
                           <ShieldCheck className="w-4 h-4" />
                           Make Admin
                         </Button>
-                      ) : (
+                      ) : user.id !== currentUser?.id ? (
                         <Button
                           variant="outline"
                           size="sm"
@@ -182,7 +184,7 @@ export function AllMembers() {
                           <UserCog className="w-4 h-4" />
                           Remove Admin
                         </Button>
-                      )}
+                      ) : null}
                       {user.role !== "admin" && (
                         <Button
                           variant="outline"

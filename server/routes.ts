@@ -160,13 +160,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.put("/api/users/:id/role", authenticateToken, requireAdmin, async (req, res) => {
+  app.put("/api/users/:id/role", authenticateToken, requireAdmin, async (req: AuthRequest, res) => {
     try {
       const { id } = req.params;
       const { role } = req.body;
       
       if (role !== "admin" && role !== "member") {
         return res.status(400).json({ message: "Invalid role" });
+      }
+      
+      const targetUser = await storage.getUser(id);
+      if (!targetUser) {
+        return res.status(404).json({ message: "User not found" });
+      }
+      
+      if (req.user?.id === id && role === "member") {
+        return res.status(403).json({ message: "You cannot demote yourself" });
       }
       
       await storage.updateUserRole(id, role);

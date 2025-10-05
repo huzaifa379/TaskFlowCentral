@@ -12,8 +12,10 @@ This application provides two portals:
 
 ### Authentication
 - User registration with approval workflow
+- Registration confirmation message displayed after submission (no auto-redirect to login)
 - JWT-based authentication
 - Role-based access control (admin/member)
+- Dynamic role management (admins can promote/demote users)
 
 ### Member Portal
 - Submit tasks with full name, WhatsApp number, Gmail, and optional notes
@@ -21,12 +23,14 @@ This application provides two portals:
 - View personal task history
 
 ### Admin Dashboard
-- Approve or reject pending registration requests
+- Approve or reject pending registration requests with color-coded buttons (green for approve, red for reject)
 - View and manage all members
+- Promote members to admin role or demote admins to member role
 - View and manage all submitted tasks
 - Search functionality by WhatsApp number, name, or email
 - Toggle "Add Note" feature on/off for members
-- Delete users and tasks with confirmation dialogs
+- Delete users and tasks with confirmation dialogs (red delete buttons)
+- Protection against self-demotion (admins cannot demote themselves)
 
 ## Architecture
 
@@ -57,6 +61,7 @@ Light, elegant theme following design_guidelines.md:
 - Background: Soft white with blue undertone
 - Cards: Pure white with subtle shadows
 - Status colors: Green (approved), Amber (pending), Grey (rejected)
+- Action button colors: Green for approve/success actions, Red for delete/reject actions
 - Typography: Inter font family
 - Spacing: Consistent 4/6/8/12/16px scale
 
@@ -79,6 +84,7 @@ To access the admin dashboard initially, a default admin account needs to be cre
 - GET /api/users/pending - Get pending users (admin)
 - POST /api/users/:id/approve - Approve user (admin)
 - POST /api/users/:id/reject - Reject user (admin)
+- PUT /api/users/:id/role - Update user role (admin) - Promotes/demotes user with validation
 - DELETE /api/users/:id - Delete user (admin)
 
 ### Tasks
@@ -103,6 +109,11 @@ To access the admin dashboard initially, a default admin account needs to be cre
 ## Recent Changes
 
 - 2025-10-05: Initial project setup with complete frontend and schema definition
-- Implemented all React components for both Member Portal and Admin Dashboard
-- Configured light-themed design system with Tailwind CSS
-- Set up protected routes with role-based access control
+  - Implemented all React components for both Member Portal and Admin Dashboard
+  - Configured light-themed design system with Tailwind CSS
+  - Set up protected routes with role-based access control
+  - Added role management feature (promote/demote admin)
+  - Implemented registration success message (replaces auto-redirect)
+  - Updated button colors: green for approve actions, red for delete/reject actions
+  - Added self-demotion prevention for admin users
+  - Added backend validation for role updates (user existence check, self-demotion block)
