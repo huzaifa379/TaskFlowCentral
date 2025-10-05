@@ -59,6 +59,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         email: validatedData.email,
         password: hashedPassword,
         role: "member",
+        isOwner: false,
         status: "pending",
       });
 

@@ -3,9 +3,10 @@ import { useQuery, useMutation } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
-import { Trash2, Search, Mail, Phone, Calendar, FileText, Download } from "lucide-react";
+import { Trash2, Search, Mail, Phone, Calendar, FileText, Download, Eye } from "lucide-react";
 import type { Task } from "@shared/schema";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { format } from "date-fns";
@@ -15,6 +16,7 @@ export function AllTasks() {
   const { toast } = useToast();
   const [searchQuery, setSearchQuery] = useState("");
   const [deleteTaskId, setDeleteTaskId] = useState<string | null>(null);
+  const [viewingPdf, setViewingPdf] = useState<string | null>(null);
 
   const { data: tasks, isLoading } = useQuery<Task[]>({
     queryKey: ["/api/tasks"],
@@ -173,17 +175,28 @@ export function AllTasks() {
                       </p>
                       <div className="flex flex-col gap-2">
                         {task.files.map((file, idx) => (
-                          <Button
-                            key={idx}
-                            variant="outline"
-                            size="sm"
-                            onClick={() => handleDownloadFile(file)}
-                            data-testid={`button-download-file-${idx}`}
-                            className="justify-start gap-2 h-auto py-2 text-xs"
-                          >
-                            <Download className="w-3 h-3 flex-shrink-0" />
-                            <span className="truncate">{file}</span>
-                          </Button>
+                          <div key={idx} className="flex gap-2">
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => setViewingPdf(file)}
+                              data-testid={`button-view-file-${idx}`}
+                              className="justify-start gap-2 h-auto py-2 text-xs flex-1 bg-green-600 hover:bg-green-700 text-white border-green-600"
+                            >
+                              <Eye className="w-3 h-3 flex-shrink-0" />
+                              <span className="truncate">View</span>
+                            </Button>
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => handleDownloadFile(file)}
+                              data-testid={`button-download-file-${idx}`}
+                              className="justify-start gap-2 h-auto py-2 text-xs flex-1"
+                            >
+                              <Download className="w-3 h-3 flex-shrink-0" />
+                              <span className="truncate">Download</span>
+                            </Button>
+                          </div>
                         ))}
                       </div>
                     </div>
@@ -204,6 +217,24 @@ export function AllTasks() {
         confirmText="Delete"
         isLoading={deleteMutation.isPending}
       />
+
+      <Dialog open={!!viewingPdf} onOpenChange={(open) => !open && setViewingPdf(null)}>
+        <DialogContent className="max-w-4xl h-[90vh]">
+          <DialogHeader>
+            <DialogTitle>PDF Viewer</DialogTitle>
+          </DialogHeader>
+          <div className="flex-1 overflow-hidden">
+            {viewingPdf && (
+              <iframe
+                src={`/api/files/${viewingPdf}`}
+                className="w-full h-full border rounded"
+                title="PDF Viewer"
+                data-testid="pdf-viewer"
+              />
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
     </>
   );
 }
