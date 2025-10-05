@@ -170,7 +170,9 @@ export function AllMembers() {
                   <div className="flex items-start justify-between gap-4">
                     <div className="flex-1 space-y-2">
                       <div className="flex items-center gap-2 flex-wrap">
-                        <h3 className="font-semibold text-lg">{user.fullName}</h3>
+                        <h3 className="font-semibold text-lg">
+                          <HighlightedText text={user.fullName} query={searchQuery} />
+                        </h3>
                         <StatusBadge status={user.status as "pending" | "approved" | "rejected"} />
                         {user.isOwner && (
                           <span className="text-xs bg-purple-100 text-purple-800 px-2 py-1 rounded-full font-medium">
