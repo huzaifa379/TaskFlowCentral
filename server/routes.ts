@@ -303,10 +303,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(403).json({ message: "Only the owner can update settings" });
       }
 
+      const currentSettings = await storage.getSettings();
       const { noteFeatureEnabled, taskSubmissionEnabled } = req.body;
+      
       await storage.updateSettings(
-        noteFeatureEnabled !== undefined ? noteFeatureEnabled : (await storage.getSettings()).noteFeatureEnabled,
-        taskSubmissionEnabled !== undefined ? taskSubmissionEnabled : (await storage.getSettings()).taskSubmissionEnabled
+        noteFeatureEnabled !== undefined ? noteFeatureEnabled : currentSettings.noteFeatureEnabled,
+        taskSubmissionEnabled !== undefined ? taskSubmissionEnabled : currentSettings.taskSubmissionEnabled
       );
       res.json({ message: "Settings updated successfully" });
     } catch (error: any) {
