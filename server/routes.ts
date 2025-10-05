@@ -327,6 +327,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       res.setHeader("Content-Type", "application/pdf");
       res.setHeader("Content-Disposition", `inline; filename="${filename}"`);
+      res.setHeader("Accept-Ranges", "bytes");
+      res.setHeader("Cache-Control", "private, max-age=3600");
+      res.setHeader("X-Content-Type-Options", "nosniff");
       res.sendFile(filePath);
     } catch (error: any) {
       res.status(500).json({ message: "Failed to retrieve file" });
