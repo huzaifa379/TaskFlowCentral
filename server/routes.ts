@@ -293,6 +293,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.get("/api/files/:filename", authenticateToken, async (req, res) => {
+    try {
+      const { filename } = req.params;
+      const filePath = path.join(uploadsDir, filename);
+      
+      if (!fs.existsSync(filePath)) {
+        return res.status(404).json({ message: "File not found" });
+      }
+      
+      res.setHeader("Content-Type", "application/pdf");
+      res.setHeader("Content-Disposition", `inline; filename="${filename}"`);
+      res.sendFile(filePath);
+    } catch (error: any) {
+      res.status(500).json({ message: "Failed to retrieve file" });
+    }
+  });
+
   const httpServer = createServer(app);
 
   return httpServer;

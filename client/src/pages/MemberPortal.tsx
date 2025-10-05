@@ -3,16 +3,18 @@ import { useLocation } from "wouter";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { clearAuth, getAuthUser } from "@/lib/auth";
-import { LogOut, Plus, FileText, Mail, Phone, Calendar } from "lucide-react";
+import { clearAuth, getAuthUser, getAuthToken } from "@/lib/auth";
+import { LogOut, Plus, FileText, Mail, Phone, Calendar, Download } from "lucide-react";
 import { AddTaskDialog } from "@/components/AddTaskDialog";
 import type { Task } from "@shared/schema";
 import { format } from "date-fns";
+import { useToast } from "@/hooks/use-toast";
 
 export default function MemberPortal() {
   const [, setLocation] = useLocation();
   const [showAddTask, setShowAddTask] = useState(false);
   const user = getAuthUser();
+  const { toast } = useToast();
 
   const { data: tasks, isLoading } = useQuery<Task[]>({
     queryKey: ["/api/tasks/my-tasks"],
@@ -21,6 +23,34 @@ export default function MemberPortal() {
   function handleLogout() {
     clearAuth();
     setLocation("/login");
+  }
+
+  function handleDownloadFile(filename: string) {
+    const token = getAuthToken();
+    const url = `/api/files/${filename}`;
+    
+    fetch(url, {
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+    })
+      .then((response) => response.blob())
+      .then((blob) => {
+        const url = window.URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        window.URL.revokeObjectURL(url);
+        document.body.removeChild(a);
+      })
+      .catch(() => {
+        toast({
+          title: "Failed to download file",
+          variant: "destructive",
+        });
+      });
   }
 
   return (
@@ -118,15 +148,19 @@ export default function MemberPortal() {
                       <p className="text-xs font-medium text-muted-foreground mb-1">
                         Attachments ({task.files.length})
                       </p>
-                      <div className="flex flex-wrap gap-1">
+                      <div className="flex flex-col gap-2">
                         {task.files.map((file, idx) => (
-                          <span
+                          <Button
                             key={idx}
-                            className="text-xs bg-muted px-2 py-1 rounded"
-                            data-testid={`file-${idx}`}
+                            variant="outline"
+                            size="sm"
+                            onClick={() => handleDownloadFile(file)}
+                            data-testid={`button-download-file-${idx}`}
+                            className="justify-start gap-2 h-auto py-2 text-xs"
                           >
-                            File {idx + 1}
-                          </span>
+                            <Download className="w-3 h-3 flex-shrink-0" />
+                            <span className="truncate">{file}</span>
+                          </Button>
                         ))}
                       </div>
                     </div>

@@ -5,10 +5,11 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
-import { Trash2, Search, Mail, Phone, Calendar, FileText } from "lucide-react";
+import { Trash2, Search, Mail, Phone, Calendar, FileText, Download } from "lucide-react";
 import type { Task } from "@shared/schema";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { format } from "date-fns";
+import { getAuthToken } from "@/lib/auth";
 
 export function AllTasks() {
   const { toast } = useToast();
@@ -42,6 +43,34 @@ export function AllTasks() {
     if (deleteTaskId) {
       deleteMutation.mutate(deleteTaskId);
     }
+  }
+
+  function handleDownloadFile(filename: string) {
+    const token = getAuthToken();
+    const url = `/api/files/${filename}`;
+    
+    fetch(url, {
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+    })
+      .then((response) => response.blob())
+      .then((blob) => {
+        const url = window.URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        window.URL.revokeObjectURL(url);
+        document.body.removeChild(a);
+      })
+      .catch(() => {
+        toast({
+          title: "Failed to download file",
+          variant: "destructive",
+        });
+      });
   }
 
   const filteredTasks = tasks?.filter(
@@ -142,15 +171,19 @@ export function AllTasks() {
                       <p className="text-xs font-medium text-muted-foreground mb-1">
                         Attachments ({task.files.length})
                       </p>
-                      <div className="flex flex-wrap gap-1">
+                      <div className="flex flex-col gap-2">
                         {task.files.map((file, idx) => (
-                          <span
+                          <Button
                             key={idx}
-                            className="text-xs bg-muted px-2 py-1 rounded"
-                            data-testid={`task-file-${idx}`}
+                            variant="outline"
+                            size="sm"
+                            onClick={() => handleDownloadFile(file)}
+                            data-testid={`button-download-file-${idx}`}
+                            className="justify-start gap-2 h-auto py-2 text-xs"
                           >
-                            File {idx + 1}
-                          </span>
+                            <Download className="w-3 h-3 flex-shrink-0" />
+                            <span className="truncate">{file}</span>
+                          </Button>
                         ))}
                       </div>
                     </div>
