@@ -61,6 +61,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         role: "member",
         isOwner: false,
         status: "pending",
+        hasSubmittedTask: false,
       });
 
       res.status(201).json({ message: "Registration successful", userId: user.id });
