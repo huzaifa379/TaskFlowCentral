@@ -78,12 +78,17 @@ export function AddTaskDialog({ open, onOpenChange }: AddTaskDialogProps) {
       return response.json();
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/tasks/my-tasks"] });
+      queryClient.setQueryData(["/api/auth/me"], (old: any) => {
+        if (old) {
+          const updated = { ...old, hasSubmittedTask: true };
+          setAuthUser(updated);
+          return updated;
+        }
+        return old;
+      });
       
-      const currentUser = getAuthUser();
-      if (currentUser) {
-        setAuthUser({ ...currentUser, hasSubmittedTask: true });
-      }
+      queryClient.invalidateQueries({ queryKey: ["/api/tasks/my-tasks"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/auth/me"] });
       
       toast({
         title: "Task submitted",

@@ -44,6 +44,7 @@ export function SettingsView() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/tasks"] });
       queryClient.invalidateQueries({ queryKey: ["/api/tasks/my-tasks"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/auth/me"] });
       toast({
         title: "Member tasks cleared",
         description: "All member tasks have been cleared successfully. Members can now submit new tasks.",
@@ -65,6 +66,7 @@ export function SettingsView() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/tasks"] });
       queryClient.invalidateQueries({ queryKey: ["/api/tasks/my-tasks"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/auth/me"] });
       toast({
         title: "All tasks cleared",
         description: "All tasks have been cleared successfully from the system.",

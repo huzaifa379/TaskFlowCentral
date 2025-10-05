@@ -1,24 +1,40 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useLocation } from "wouter";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { clearAuth, getAuthUser, getAuthToken } from "@/lib/auth";
+import { clearAuth, getAuthUser, getAuthToken, setAuthUser } from "@/lib/auth";
 import { LogOut, Plus, FileText, Mail, Phone, Calendar, Download } from "lucide-react";
 import { AddTaskDialog } from "@/components/AddTaskDialog";
-import type { Task } from "@shared/schema";
+import type { Task, User } from "@shared/schema";
 import { format } from "date-fns";
 import { useToast } from "@/hooks/use-toast";
 
 export default function MemberPortal() {
   const [, setLocation] = useLocation();
   const [showAddTask, setShowAddTask] = useState(false);
-  const user = getAuthUser();
   const { toast } = useToast();
+
+  const { data: currentUser, isLoading: isLoadingUser } = useQuery<Omit<User, "password">>({
+    queryKey: ["/api/auth/me"],
+    refetchOnWindowFocus: true,
+    initialData: () => {
+      const cachedUser = getAuthUser();
+      return cachedUser ? cachedUser as Omit<User, "password"> : undefined;
+    },
+  });
 
   const { data: tasks, isLoading } = useQuery<Task[]>({
     queryKey: ["/api/tasks/my-tasks"],
   });
+
+  useEffect(() => {
+    if (currentUser) {
+      setAuthUser(currentUser as User);
+    }
+  }, [currentUser]);
+
+  const shouldShowAddButton = currentUser && !currentUser.hasSubmittedTask;
 
   function handleLogout() {
     clearAuth();
@@ -63,7 +79,7 @@ export default function MemberPortal() {
             </div>
             <div>
               <h1 className="text-lg font-semibold">Member Portal</h1>
-              <p className="text-xs text-muted-foreground">{user?.fullName}</p>
+              <p className="text-xs text-muted-foreground">{currentUser?.fullName}</p>
             </div>
           </div>
           <Button
@@ -86,7 +102,7 @@ export default function MemberPortal() {
               View and manage your submitted tasks
             </p>
           </div>
-          {!user?.hasSubmittedTask && (
+          {shouldShowAddButton && (
             <Button
               onClick={() => setShowAddTask(true)}
               data-testid="button-add-task"
@@ -145,24 +161,35 @@ export default function MemberPortal() {
                       <p className="text-sm text-muted-foreground line-clamp-2">{task.note}</p>
                     </div>
                   )}
-                  {task.files && task.files.length > 0 && (
+                  {task.pdfSections && task.pdfSections.length > 0 && (
                     <div className="pt-2 border-t">
-                      <p className="text-xs font-medium text-muted-foreground mb-1">
-                        Attachments ({task.files.length})
+                      <p className="text-xs font-medium text-muted-foreground mb-2">
+                        PDF Sections
                       </p>
-                      <div className="flex flex-col gap-2">
-                        {task.files.map((file, idx) => (
-                          <Button
-                            key={idx}
-                            variant="outline"
-                            size="sm"
-                            onClick={() => handleDownloadFile(file)}
-                            data-testid={`button-download-file-${idx}`}
-                            className="justify-start gap-2 h-auto py-2 text-xs"
-                          >
-                            <Download className="w-3 h-3 flex-shrink-0" />
-                            <span className="truncate">{file}</span>
-                          </Button>
+                      <div className="space-y-3">
+                        {task.pdfSections.map((section, sectionIdx) => (
+                          <div key={sectionIdx} className="space-y-2">
+                            <h4 className="text-sm font-semibold text-foreground">
+                              {section.heading}
+                            </h4>
+                            {section.files.length > 0 && (
+                              <div className="flex flex-col gap-2 pl-2">
+                                {section.files.map((file: string, fileIdx: number) => (
+                                  <Button
+                                    key={fileIdx}
+                                    variant="outline"
+                                    size="sm"
+                                    onClick={() => handleDownloadFile(file)}
+                                    data-testid={`button-download-file-${sectionIdx}-${fileIdx}`}
+                                    className="justify-start gap-2 h-auto py-2 text-xs"
+                                  >
+                                    <Download className="w-3 h-3 flex-shrink-0" />
+                                    <span className="truncate">{file}</span>
+                                  </Button>
+                                ))}
+                              </div>
+                            )}
+                          </div>
                         ))}
                       </div>
                     </div>
@@ -179,11 +206,11 @@ export default function MemberPortal() {
               </div>
               <h3 className="text-xl font-semibold mb-2">No tasks yet</h3>
               <p className="text-muted-foreground mb-6">
-                {user?.hasSubmittedTask 
-                  ? "Your submitted tasks will appear here"
-                  : "Click the \"Add Task\" button to submit your first task"}
+                {shouldShowAddButton 
+                  ? "Click the \"Add Task\" button to submit your first task"
+                  : "Your submitted tasks will appear here"}
               </p>
-              {!user?.hasSubmittedTask && (
+              {shouldShowAddButton && (
                 <Button
                   onClick={() => setShowAddTask(true)}
                   data-testid="button-add-first-task"

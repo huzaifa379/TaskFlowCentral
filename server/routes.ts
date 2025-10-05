@@ -98,12 +98,42 @@ export async function registerRoutes(app: Express): Promise<Server> {
         role: user.role,
         isOwner: user.isOwner,
         status: user.status,
+        hasSubmittedTask: user.hasSubmittedTask,
         createdAt: user.createdAt,
       };
 
       res.json({ token, user: userWithoutPassword });
     } catch (error: any) {
       res.status(400).json({ message: error.message || "Login failed" });
+    }
+  });
+
+  app.get("/api/auth/me", authenticateToken, async (req: AuthRequest, res) => {
+    try {
+      if (!req.user) {
+        return res.status(401).json({ message: "Unauthorized" });
+      }
+
+      const user = await storage.getUser(req.user.id);
+      if (!user) {
+        return res.status(404).json({ message: "User not found" });
+      }
+
+      const userWithoutPassword = {
+        id: user.id,
+        fullName: user.fullName,
+        whatsappNumber: user.whatsappNumber,
+        email: user.email,
+        role: user.role,
+        isOwner: user.isOwner,
+        status: user.status,
+        hasSubmittedTask: user.hasSubmittedTask,
+        createdAt: user.createdAt,
+      };
+
+      res.json(userWithoutPassword);
+    } catch (error: any) {
+      res.status(500).json({ message: "Failed to fetch user data" });
     }
   });
 
@@ -118,6 +148,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         role: user.role,
         isOwner: user.isOwner,
         status: user.status,
+        hasSubmittedTask: user.hasSubmittedTask,
         createdAt: user.createdAt,
       }));
       res.json(usersWithoutPassword);
@@ -137,6 +168,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         role: user.role,
         isOwner: user.isOwner,
         status: user.status,
+        hasSubmittedTask: user.hasSubmittedTask,
         createdAt: user.createdAt,
       }));
       res.json(usersWithoutPassword);
