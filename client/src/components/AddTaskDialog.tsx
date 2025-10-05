@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { insertTaskSchema, type InsertTask, type AppSettings } from "@shared/schema";
+import { insertTaskSchema, type InsertTask, type AppSettings, type PdfSection } from "@shared/schema";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
@@ -10,16 +10,23 @@ import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
-import { Upload, X } from "lucide-react";
+import { Upload, X, Plus } from "lucide-react";
 
 interface AddTaskDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }
 
+interface SectionWithFiles {
+  heading: string;
+  files: File[];
+}
+
 export function AddTaskDialog({ open, onOpenChange }: AddTaskDialogProps) {
   const { toast } = useToast();
-  const [files, setFiles] = useState<File[]>([]);
+  const [sections, setSections] = useState<SectionWithFiles[]>([
+    { heading: "Day 1", files: [] }
+  ]);
 
   const { data: settings, isLoading: isLoadingSettings } = useQuery<AppSettings>({
     queryKey: ["/api/settings"],
@@ -43,8 +50,15 @@ export function AddTaskDialog({ open, onOpenChange }: AddTaskDialogProps) {
       formData.append("gmail", data.gmail);
       if (data.note) formData.append("note", data.note);
       
-      files.forEach((file) => {
-        formData.append("files", file);
+      const pdfSectionsMetadata = sections.map(section => ({
+        heading: section.heading,
+      }));
+      formData.append("pdfSections", JSON.stringify(pdfSectionsMetadata));
+      
+      sections.forEach((section, sectionIndex) => {
+        section.files.forEach((file) => {
+          formData.append(`section_${sectionIndex}`, file);
+        });
       });
 
       const response = await fetch("/api/tasks", {
@@ -69,7 +83,7 @@ export function AddTaskDialog({ open, onOpenChange }: AddTaskDialogProps) {
         description: "Your task has been submitted successfully.",
       });
       form.reset();
-      setFiles([]);
+      setSections([{ heading: "Day 1", files: [] }]);
       onOpenChange(false);
     },
     onError: (error: Error) => {
@@ -81,10 +95,26 @@ export function AddTaskDialog({ open, onOpenChange }: AddTaskDialogProps) {
     },
   });
 
-  function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
+  function addSection() {
+    const nextDayNumber = sections.length + 1;
+    setSections((prev) => [...prev, { heading: `Day ${nextDayNumber}`, files: [] }]);
+  }
+
+  function removeSection(sectionIndex: number) {
+    setSections((prev) => prev.filter((_, i) => i !== sectionIndex));
+  }
+
+  function updateSectionHeading(sectionIndex: number, heading: string) {
+    setSections((prev) => prev.map((section, i) => 
+      i === sectionIndex ? { ...section, heading } : section
+    ));
+  }
+
+  function addFilesToSection(sectionIndex: number, e: React.ChangeEvent<HTMLInputElement>) {
     if (e.target.files) {
       const newFiles = Array.from(e.target.files);
-      const totalSize = [...files, ...newFiles].reduce((sum, file) => sum + file.size, 0);
+      const allFiles = sections.flatMap(s => s.files);
+      const totalSize = [...allFiles, ...newFiles].reduce((sum, file) => sum + file.size, 0);
       const maxSize = 20 * 1024 * 1024; // 20MB
 
       if (totalSize > maxSize) {
@@ -96,12 +126,18 @@ export function AddTaskDialog({ open, onOpenChange }: AddTaskDialogProps) {
         return;
       }
 
-      setFiles((prev) => [...prev, ...newFiles]);
+      setSections((prev) => prev.map((section, i) => 
+        i === sectionIndex ? { ...section, files: [...section.files, ...newFiles] } : section
+      ));
     }
   }
 
-  function removeFile(index: number) {
-    setFiles((prev) => prev.filter((_, i) => i !== index));
+  function removeFileFromSection(sectionIndex: number, fileIndex: number) {
+    setSections((prev) => prev.map((section, i) => 
+      i === sectionIndex 
+        ? { ...section, files: section.files.filter((_, j) => j !== fileIndex) } 
+        : section
+    ));
   }
 
   function onSubmit(data: InsertTask) {
@@ -215,61 +251,107 @@ export function AddTaskDialog({ open, onOpenChange }: AddTaskDialogProps) {
                 )}
               />
             )}
-            <div>
-              <label className="text-sm font-medium mb-2 block">
-                Upload PDFs (Max 20MB total)
-              </label>
-              <div className="border-2 border-dashed border-border rounded-lg p-6 text-center bg-muted/30">
-                <Upload className="w-8 h-8 mx-auto mb-2 text-muted-foreground" />
-                <p className="text-sm text-muted-foreground mb-3">
-                  Click to upload or drag and drop
-                </p>
-                <Input
-                  type="file"
-                  accept=".pdf"
-                  multiple
-                  onChange={handleFileChange}
-                  data-testid="input-task-files"
-                  className="hidden"
-                  id="file-upload"
-                />
+            <div className="space-y-4">
+              <div className="flex items-center justify-between">
+                <label className="text-sm font-medium">
+                  PDF Sections (Max 20MB total)
+                </label>
                 <Button
                   type="button"
                   variant="outline"
-                  onClick={() => document.getElementById("file-upload")?.click()}
-                  data-testid="button-upload"
+                  size="sm"
+                  onClick={addSection}
+                  data-testid="button-add-section"
+                  className="gap-2"
                 >
-                  Select Files
+                  <Plus className="w-4 h-4" />
+                  Add Section
                 </Button>
               </div>
-              {files.length > 0 && (
-                <div className="mt-3 space-y-2">
-                  {files.map((file, index) => (
-                    <div
-                      key={index}
-                      className="flex items-center justify-between p-2 bg-muted rounded-md"
-                      data-testid={`file-item-${index}`}
-                    >
-                      <span className="text-sm truncate flex-1">{file.name}</span>
-                      <div className="flex items-center gap-2">
-                        <span className="text-xs text-muted-foreground">
-                          {(file.size / 1024 / 1024).toFixed(2)} MB
-                        </span>
+              
+              <div className="space-y-4">
+                {sections.map((section, sectionIndex) => (
+                  <div
+                    key={sectionIndex}
+                    className="border border-border rounded-lg p-4 space-y-3 bg-muted/20"
+                    data-testid={`section-${sectionIndex}`}
+                  >
+                    <div className="flex items-center gap-2">
+                      <Input
+                        value={section.heading}
+                        onChange={(e) => updateSectionHeading(sectionIndex, e.target.value)}
+                        placeholder="Section heading (e.g., Day 1)"
+                        data-testid={`input-section-heading-${sectionIndex}`}
+                        className="flex-1 h-9 font-medium"
+                      />
+                      {sections.length > 1 && (
                         <Button
                           type="button"
                           variant="ghost"
-                          size="sm"
-                          onClick={() => removeFile(index)}
-                          data-testid={`button-remove-file-${index}`}
-                          className="h-8 w-8 p-0"
+                          size="icon"
+                          onClick={() => removeSection(sectionIndex)}
+                          data-testid={`button-remove-section-${sectionIndex}`}
+                          className="flex-shrink-0"
                         >
                           <X className="w-4 h-4" />
                         </Button>
-                      </div>
+                      )}
                     </div>
-                  ))}
-                </div>
-              )}
+
+                    <div className="border-2 border-dashed border-border rounded-md p-4 text-center bg-background/50">
+                      <Input
+                        type="file"
+                        accept=".pdf"
+                        multiple
+                        onChange={(e) => addFilesToSection(sectionIndex, e)}
+                        data-testid={`input-section-files-${sectionIndex}`}
+                        className="hidden"
+                        id={`file-upload-${sectionIndex}`}
+                      />
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => document.getElementById(`file-upload-${sectionIndex}`)?.click()}
+                        data-testid={`button-add-pdf-${sectionIndex}`}
+                        className="gap-2"
+                      >
+                        <Upload className="w-4 h-4" />
+                        Add PDF
+                      </Button>
+                    </div>
+
+                    {section.files.length > 0 && (
+                      <div className="space-y-2">
+                        {section.files.map((file, fileIndex) => (
+                          <div
+                            key={fileIndex}
+                            className="flex items-center justify-between p-2 bg-background rounded-md border border-border"
+                            data-testid={`file-item-${sectionIndex}-${fileIndex}`}
+                          >
+                            <span className="text-sm truncate flex-1">{file.name}</span>
+                            <div className="flex items-center gap-2">
+                              <span className="text-xs text-muted-foreground">
+                                {(file.size / 1024 / 1024).toFixed(2)} MB
+                              </span>
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => removeFileFromSection(sectionIndex, fileIndex)}
+                                data-testid={`button-remove-file-${sectionIndex}-${fileIndex}`}
+                                className="h-8 w-8 p-0"
+                              >
+                                <X className="w-4 h-4" />
+                              </Button>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
             </div>
             <div className="flex justify-end gap-3 pt-4">
               <Button
