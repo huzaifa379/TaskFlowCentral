@@ -357,7 +357,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       await storage.clearAllMemberTasks();
-      await storage.resetAllSubmissionStatus();
+      await storage.resetMemberSubmissionStatus();
       
       res.json({ message: "All member tasks cleared successfully" });
     } catch (error: any) {

@@ -13,6 +13,7 @@ export interface IStorage {
   getPendingUsers(): Promise<User[]>;
   markUserAsSubmitted(id: string): Promise<void>;
   resetAllSubmissionStatus(): Promise<void>;
+  resetMemberSubmissionStatus(): Promise<void>;
 
   getTask(id: string): Promise<Task | undefined>;
   createTask(task: Omit<Task, "id" | "createdAt">): Promise<Task>;
@@ -171,6 +172,15 @@ export class MemStorage implements IStorage {
     Array.from(this.users.values()).forEach((user) => {
       user.hasSubmittedTask = false;
       this.users.set(user.id, user);
+    });
+  }
+
+  async resetMemberSubmissionStatus(): Promise<void> {
+    Array.from(this.users.values()).forEach((user) => {
+      if (user.role === "member") {
+        user.hasSubmittedTask = false;
+        this.users.set(user.id, user);
+      }
     });
   }
 
