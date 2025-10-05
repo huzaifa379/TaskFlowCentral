@@ -1,0 +1,274 @@
+import type { Express } from "express";
+import { createServer, type Server } from "http";
+import express from "express";
+import bcrypt from "bcrypt";
+import multer from "multer";
+import path from "path";
+import fs from "fs";
+import { storage } from "./storage";
+import { authenticateToken, requireAdmin, generateToken, type AuthRequest } from "./middleware/auth";
+import { insertUserSchema, loginSchema, insertTaskSchema } from "@shared/schema";
+
+const uploadsDir = path.join(process.cwd(), "uploads");
+if (!fs.existsSync(uploadsDir)) {
+  fs.mkdirSync(uploadsDir, { recursive: true });
+}
+
+const multerStorage = multer.diskStorage({
+  destination: (req, file, cb) => {
+    cb(null, uploadsDir);
+  },
+  filename: (req, file, cb) => {
+    const uniqueSuffix = Date.now() + "-" + Math.round(Math.random() * 1e9);
+    cb(null, uniqueSuffix + "-" + file.originalname);
+  },
+});
+
+const upload = multer({
+  storage: multerStorage,
+  limits: { fileSize: 20 * 1024 * 1024 },
+  fileFilter: (req, file, cb) => {
+    if (file.mimetype === "application/pdf") {
+      cb(null, true);
+    } else {
+      cb(new Error("Only PDF files are allowed"));
+    }
+  },
+});
+
+export async function registerRoutes(app: Express): Promise<Server> {
+  app.post("/api/auth/register", async (req, res) => {
+    try {
+      const validatedData = insertUserSchema.parse(req.body);
+
+      const existingUserByEmail = await storage.getUserByEmail(validatedData.email);
+      if (existingUserByEmail) {
+        return res.status(400).json({ message: "Email already registered" });
+      }
+
+      const existingUserByWhatsapp = await storage.getUserByWhatsapp(validatedData.whatsappNumber);
+      if (existingUserByWhatsapp) {
+        return res.status(400).json({ message: "WhatsApp number already registered" });
+      }
+
+      const hashedPassword = await bcrypt.hash(validatedData.password, 10);
+
+      const user = await storage.createUser({
+        fullName: validatedData.fullName,
+        whatsappNumber: validatedData.whatsappNumber,
+        email: validatedData.email,
+        password: hashedPassword,
+        role: "member",
+        status: "pending",
+      });
+
+      res.status(201).json({ message: "Registration successful", userId: user.id });
+    } catch (error: any) {
+      res.status(400).json({ message: error.message || "Registration failed" });
+    }
+  });
+
+  app.post("/api/auth/login", async (req, res) => {
+    try {
+      const validatedData = loginSchema.parse(req.body);
+
+      const user = await storage.getUserByEmail(validatedData.email);
+      if (!user) {
+        return res.status(401).json({ message: "Invalid credentials" });
+      }
+
+      if (user.status !== "approved") {
+        return res.status(403).json({ message: "Account not approved yet" });
+      }
+
+      const isPasswordValid = await bcrypt.compare(validatedData.password, user.password);
+      if (!isPasswordValid) {
+        return res.status(401).json({ message: "Invalid credentials" });
+      }
+
+      const token = generateToken({ id: user.id, email: user.email, role: user.role });
+
+      const userWithoutPassword = {
+        id: user.id,
+        fullName: user.fullName,
+        whatsappNumber: user.whatsappNumber,
+        email: user.email,
+        role: user.role,
+        status: user.status,
+        createdAt: user.createdAt,
+      };
+
+      res.json({ token, user: userWithoutPassword });
+    } catch (error: any) {
+      res.status(400).json({ message: error.message || "Login failed" });
+    }
+  });
+
+  app.get("/api/users", authenticateToken, requireAdmin, async (req, res) => {
+    try {
+      const users = await storage.getAllUsers();
+      const usersWithoutPassword = users.map((user) => ({
+        id: user.id,
+        fullName: user.fullName,
+        whatsappNumber: user.whatsappNumber,
+        email: user.email,
+        role: user.role,
+        status: user.status,
+        createdAt: user.createdAt,
+      }));
+      res.json(usersWithoutPassword);
+    } catch (error: any) {
+      res.status(500).json({ message: "Failed to fetch users" });
+    }
+  });
+
+  app.get("/api/users/pending", authenticateToken, requireAdmin, async (req, res) => {
+    try {
+      const users = await storage.getPendingUsers();
+      const usersWithoutPassword = users.map((user) => ({
+        id: user.id,
+        fullName: user.fullName,
+        whatsappNumber: user.whatsappNumber,
+        email: user.email,
+        role: user.role,
+        status: user.status,
+        createdAt: user.createdAt,
+      }));
+      res.json(usersWithoutPassword);
+    } catch (error: any) {
+      res.status(500).json({ message: "Failed to fetch pending users" });
+    }
+  });
+
+  app.post("/api/users/:id/approve", authenticateToken, requireAdmin, async (req, res) => {
+    try {
+      const { id } = req.params;
+      await storage.updateUserStatus(id, "approved");
+      res.json({ message: "User approved successfully" });
+    } catch (error: any) {
+      res.status(500).json({ message: "Failed to approve user" });
+    }
+  });
+
+  app.post("/api/users/:id/reject", authenticateToken, requireAdmin, async (req, res) => {
+    try {
+      const { id } = req.params;
+      await storage.updateUserStatus(id, "rejected");
+      res.json({ message: "User rejected successfully" });
+    } catch (error: any) {
+      res.status(500).json({ message: "Failed to reject user" });
+    }
+  });
+
+  app.delete("/api/users/:id", authenticateToken, requireAdmin, async (req, res) => {
+    try {
+      const { id } = req.params;
+      await storage.deleteUser(id);
+      res.json({ message: "User deleted successfully" });
+    } catch (error: any) {
+      res.status(500).json({ message: "Failed to delete user" });
+    }
+  });
+
+  app.get("/api/tasks", authenticateToken, requireAdmin, async (req, res) => {
+    try {
+      const tasks = await storage.getAllTasks();
+      res.json(tasks);
+    } catch (error: any) {
+      res.status(500).json({ message: "Failed to fetch tasks" });
+    }
+  });
+
+  app.get("/api/tasks/my-tasks", authenticateToken, async (req: AuthRequest, res) => {
+    try {
+      if (!req.user) {
+        return res.status(401).json({ message: "Unauthorized" });
+      }
+      const tasks = await storage.getTasksByUserId(req.user.id);
+      res.json(tasks);
+    } catch (error: any) {
+      res.status(500).json({ message: "Failed to fetch tasks" });
+    }
+  });
+
+  app.post("/api/tasks", authenticateToken, upload.array("files", 10), async (req: AuthRequest, res) => {
+    try {
+      if (!req.user) {
+        return res.status(401).json({ message: "Unauthorized" });
+      }
+
+      const settings = await storage.getSettings();
+      
+      if (!settings.noteFeatureEnabled && req.body.note) {
+        return res.status(400).json({ message: "Note feature is currently disabled" });
+      }
+
+      const validatedData = insertTaskSchema.parse({
+        fullName: req.body.fullName,
+        whatsappNumber: req.body.whatsappNumber,
+        gmail: req.body.gmail,
+        note: req.body.note || "",
+      });
+
+      const files = (req.files as Express.Multer.File[]) || [];
+      const filePaths = files.map((file) => file.filename);
+
+      const task = await storage.createTask({
+        userId: req.user.id,
+        fullName: validatedData.fullName,
+        whatsappNumber: validatedData.whatsappNumber,
+        gmail: validatedData.gmail,
+        note: settings.noteFeatureEnabled ? (validatedData.note || null) : null,
+        files: filePaths,
+      });
+
+      res.status(201).json(task);
+    } catch (error: any) {
+      res.status(400).json({ message: error.message || "Failed to create task" });
+    }
+  });
+
+  app.delete("/api/tasks/:id", authenticateToken, requireAdmin, async (req, res) => {
+    try {
+      const { id } = req.params;
+      const task = await storage.getTask(id);
+      
+      if (task && task.files) {
+        task.files.forEach((filename) => {
+          const filePath = path.join(uploadsDir, filename);
+          if (fs.existsSync(filePath)) {
+            fs.unlinkSync(filePath);
+          }
+        });
+      }
+
+      await storage.deleteTask(id);
+      res.json({ message: "Task deleted successfully" });
+    } catch (error: any) {
+      res.status(500).json({ message: "Failed to delete task" });
+    }
+  });
+
+  app.get("/api/settings", authenticateToken, async (req, res) => {
+    try {
+      const settings = await storage.getSettings();
+      res.json(settings);
+    } catch (error: any) {
+      res.status(500).json({ message: "Failed to fetch settings" });
+    }
+  });
+
+  app.put("/api/settings", authenticateToken, requireAdmin, async (req, res) => {
+    try {
+      const { noteFeatureEnabled } = req.body;
+      await storage.updateSettings(noteFeatureEnabled);
+      res.json({ message: "Settings updated successfully" });
+    } catch (error: any) {
+      res.status(500).json({ message: "Failed to update settings" });
+    }
+  });
+
+  const httpServer = createServer(app);
+
+  return httpServer;
+}

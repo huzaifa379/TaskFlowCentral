@@ -1,0 +1,280 @@
+import { useState } from "react";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { insertTaskSchema, type InsertTask, type AppSettings } from "@shared/schema";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Button } from "@/components/ui/button";
+import { useToast } from "@/hooks/use-toast";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+import { Upload, X } from "lucide-react";
+
+interface AddTaskDialogProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}
+
+export function AddTaskDialog({ open, onOpenChange }: AddTaskDialogProps) {
+  const { toast } = useToast();
+  const [files, setFiles] = useState<File[]>([]);
+
+  const { data: settings, isLoading: isLoadingSettings } = useQuery<AppSettings>({
+    queryKey: ["/api/settings"],
+  });
+
+  const form = useForm<InsertTask>({
+    resolver: zodResolver(insertTaskSchema),
+    defaultValues: {
+      fullName: "",
+      whatsappNumber: "",
+      gmail: "",
+      note: "",
+    },
+  });
+
+  const createTask = useMutation({
+    mutationFn: async (data: InsertTask) => {
+      const formData = new FormData();
+      formData.append("fullName", data.fullName);
+      formData.append("whatsappNumber", data.whatsappNumber);
+      formData.append("gmail", data.gmail);
+      if (data.note) formData.append("note", data.note);
+      
+      files.forEach((file) => {
+        formData.append("files", file);
+      });
+
+      const response = await fetch("/api/tasks", {
+        method: "POST",
+        body: formData,
+        headers: {
+          Authorization: `Bearer ${localStorage.getItem("auth_token")}`,
+        },
+      });
+
+      if (!response.ok) {
+        const error = await response.json();
+        throw new Error(error.message || "Failed to create task");
+      }
+
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/tasks/my-tasks"] });
+      toast({
+        title: "Task submitted",
+        description: "Your task has been submitted successfully.",
+      });
+      form.reset();
+      setFiles([]);
+      onOpenChange(false);
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Failed to submit task",
+        description: error.message,
+        variant: "destructive",
+      });
+    },
+  });
+
+  function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
+    if (e.target.files) {
+      const newFiles = Array.from(e.target.files);
+      const totalSize = [...files, ...newFiles].reduce((sum, file) => sum + file.size, 0);
+      const maxSize = 20 * 1024 * 1024; // 20MB
+
+      if (totalSize > maxSize) {
+        toast({
+          title: "File size limit exceeded",
+          description: "Total file size must not exceed 20MB",
+          variant: "destructive",
+        });
+        return;
+      }
+
+      setFiles((prev) => [...prev, ...newFiles]);
+    }
+  }
+
+  function removeFile(index: number) {
+    setFiles((prev) => prev.filter((_, i) => i !== index));
+  }
+
+  function onSubmit(data: InsertTask) {
+    if (!settings?.noteFeatureEnabled && data.note) {
+      delete data.note;
+    }
+    createTask.mutate(data);
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle className="text-2xl">Add New Task</DialogTitle>
+          <DialogDescription>
+            Fill in the details below to submit a new task
+          </DialogDescription>
+        </DialogHeader>
+        <Form {...form}>
+          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+            <FormField
+              control={form.control}
+              name="fullName"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Full Name</FormLabel>
+                  <FormControl>
+                    <Input
+                      {...field}
+                      placeholder="John Doe"
+                      data-testid="input-task-fullname"
+                      className="h-11"
+                    />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="whatsappNumber"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>WhatsApp Number</FormLabel>
+                  <FormControl>
+                    <Input
+                      {...field}
+                      placeholder="+1234567890"
+                      data-testid="input-task-whatsapp"
+                      className="h-11"
+                    />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="gmail"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Gmail</FormLabel>
+                  <FormControl>
+                    <Input
+                      {...field}
+                      type="email"
+                      placeholder="you@gmail.com"
+                      data-testid="input-task-gmail"
+                      className="h-11"
+                    />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            {settings?.noteFeatureEnabled && (
+              <FormField
+                control={form.control}
+                name="note"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Additional Note (Optional)</FormLabel>
+                    <FormControl>
+                      <Textarea
+                        {...field}
+                        placeholder="Add any additional information..."
+                        data-testid="input-task-note"
+                        className="resize-none min-h-24"
+                        rows={4}
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            )}
+            <div>
+              <label className="text-sm font-medium mb-2 block">
+                Upload PDFs (Max 20MB total)
+              </label>
+              <div className="border-2 border-dashed border-border rounded-lg p-6 text-center bg-muted/30">
+                <Upload className="w-8 h-8 mx-auto mb-2 text-muted-foreground" />
+                <p className="text-sm text-muted-foreground mb-3">
+                  Click to upload or drag and drop
+                </p>
+                <Input
+                  type="file"
+                  accept=".pdf"
+                  multiple
+                  onChange={handleFileChange}
+                  data-testid="input-task-files"
+                  className="hidden"
+                  id="file-upload"
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => document.getElementById("file-upload")?.click()}
+                  data-testid="button-upload"
+                >
+                  Select Files
+                </Button>
+              </div>
+              {files.length > 0 && (
+                <div className="mt-3 space-y-2">
+                  {files.map((file, index) => (
+                    <div
+                      key={index}
+                      className="flex items-center justify-between p-2 bg-muted rounded-md"
+                      data-testid={`file-item-${index}`}
+                    >
+                      <span className="text-sm truncate flex-1">{file.name}</span>
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs text-muted-foreground">
+                          {(file.size / 1024 / 1024).toFixed(2)} MB
+                        </span>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => removeFile(index)}
+                          data-testid={`button-remove-file-${index}`}
+                          className="h-8 w-8 p-0"
+                        >
+                          <X className="w-4 h-4" />
+                        </Button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+            <div className="flex justify-end gap-3 pt-4">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => onOpenChange(false)}
+                data-testid="button-cancel-task"
+              >
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                disabled={createTask.isPending}
+                data-testid="button-submit-task"
+                className="h-11"
+              >
+                {createTask.isPending ? "Submitting..." : "Submit Task"}
+              </Button>
+            </div>
+          </form>
+        </Form>
+      </DialogContent>
+    </Dialog>
+  );
+}

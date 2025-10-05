@@ -1,0 +1,176 @@
+import { useState } from "react";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { useToast } from "@/hooks/use-toast";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+import { Trash2, Search, Mail, Phone, Calendar, FileText } from "lucide-react";
+import type { Task } from "@shared/schema";
+import { ConfirmDialog } from "@/components/ConfirmDialog";
+import { format } from "date-fns";
+
+export function AllTasks() {
+  const { toast } = useToast();
+  const [searchQuery, setSearchQuery] = useState("");
+  const [deleteTaskId, setDeleteTaskId] = useState<string | null>(null);
+
+  const { data: tasks, isLoading } = useQuery<Task[]>({
+    queryKey: ["/api/tasks"],
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: (taskId: string) => apiRequest("DELETE", `/api/tasks/${taskId}`, {}),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/tasks"] });
+      toast({
+        title: "Task deleted",
+        description: "The task has been removed from the system.",
+      });
+      setDeleteTaskId(null);
+    },
+    onError: () => {
+      toast({
+        title: "Failed to delete task",
+        variant: "destructive",
+      });
+      setDeleteTaskId(null);
+    },
+  });
+
+  function handleDelete() {
+    if (deleteTaskId) {
+      deleteMutation.mutate(deleteTaskId);
+    }
+  }
+
+  const filteredTasks = tasks?.filter(
+    (task) =>
+      task.whatsappNumber.includes(searchQuery) ||
+      task.fullName.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      task.gmail.toLowerCase().includes(searchQuery.toLowerCase())
+  );
+
+  if (isLoading) {
+    return (
+      <div className="space-y-6">
+        <div className="h-11 bg-muted rounded animate-pulse" />
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {[1, 2, 3].map((i) => (
+            <div key={i} className="h-64 bg-muted rounded animate-pulse" />
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <>
+      <div className="space-y-6">
+        <div className="flex items-center gap-2">
+          <div className="relative flex-1">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+            <Input
+              placeholder="Search by WhatsApp number, name, or email..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="pl-10 h-11"
+              data-testid="input-search-tasks"
+            />
+          </div>
+        </div>
+
+        {!filteredTasks || filteredTasks.length === 0 ? (
+          <Card className="text-center py-12">
+            <CardContent>
+              <div className="mx-auto w-16 h-16 bg-muted rounded-full flex items-center justify-center mb-4">
+                <FileText className="w-8 h-8 text-muted-foreground" />
+              </div>
+              <h3 className="text-xl font-semibold mb-2">
+                {searchQuery ? "No tasks found" : "No tasks yet"}
+              </h3>
+              <p className="text-muted-foreground">
+                {searchQuery
+                  ? "Try adjusting your search terms"
+                  : "Tasks submitted by members will appear here"}
+              </p>
+            </CardContent>
+          </Card>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {filteredTasks.map((task) => (
+              <Card
+                key={task.id}
+                className="hover:shadow-md transition-shadow duration-200"
+                data-testid={`card-task-${task.id}`}
+              >
+                <CardHeader className="flex flex-row items-start justify-between gap-2 space-y-0 pb-3">
+                  <div className="flex-1">
+                    <CardTitle className="text-lg">{task.fullName}</CardTitle>
+                    <p className="text-xs text-muted-foreground flex items-center gap-1 mt-1">
+                      <Calendar className="w-3 h-3" />
+                      {format(new Date(task.createdAt), "MMM d, yyyy")}
+                    </p>
+                  </div>
+                  <Button
+                    variant="outline"
+                    size="icon"
+                    onClick={() => setDeleteTaskId(task.id)}
+                    data-testid={`button-delete-task-${task.id}`}
+                    className="flex-shrink-0 h-9 w-9"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </Button>
+                </CardHeader>
+                <CardContent className="space-y-3">
+                  <div className="flex items-start gap-2 text-sm">
+                    <Phone className="w-4 h-4 text-muted-foreground mt-0.5 flex-shrink-0" />
+                    <span className="text-muted-foreground">{task.whatsappNumber}</span>
+                  </div>
+                  <div className="flex items-start gap-2 text-sm">
+                    <Mail className="w-4 h-4 text-muted-foreground mt-0.5 flex-shrink-0" />
+                    <span className="text-muted-foreground break-all">{task.gmail}</span>
+                  </div>
+                  {task.note && (
+                    <div className="pt-2 border-t">
+                      <p className="text-xs font-medium text-muted-foreground mb-1">Note:</p>
+                      <p className="text-sm text-muted-foreground line-clamp-3">{task.note}</p>
+                    </div>
+                  )}
+                  {task.files && task.files.length > 0 && (
+                    <div className="pt-2 border-t">
+                      <p className="text-xs font-medium text-muted-foreground mb-1">
+                        Attachments ({task.files.length})
+                      </p>
+                      <div className="flex flex-wrap gap-1">
+                        {task.files.map((file, idx) => (
+                          <span
+                            key={idx}
+                            className="text-xs bg-muted px-2 py-1 rounded"
+                            data-testid={`task-file-${idx}`}
+                          >
+                            File {idx + 1}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+        )}
+      </div>
+
+      <ConfirmDialog
+        open={!!deleteTaskId}
+        onOpenChange={(open) => !open && setDeleteTaskId(null)}
+        onConfirm={handleDelete}
+        title="Delete Task"
+        description="Are you sure you want to delete this task? This action cannot be undone."
+        confirmText="Delete"
+        isLoading={deleteMutation.isPending}
+      />
+    </>
+  );
+}
