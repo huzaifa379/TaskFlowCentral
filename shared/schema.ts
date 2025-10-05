@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { pgTable, text, varchar, timestamp, boolean } from "drizzle-orm/pg-core";
+import { pgTable, text, varchar, timestamp, boolean, jsonb } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
@@ -15,6 +15,11 @@ export const users = pgTable("users", {
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 
+export type PdfSection = {
+  heading: string;
+  files: string[];
+};
+
 export const tasks = pgTable("tasks", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   userId: text("user_id").notNull(),
@@ -22,7 +27,7 @@ export const tasks = pgTable("tasks", {
   whatsappNumber: text("whatsapp_number").notNull(),
   gmail: text("gmail").notNull(),
   note: text("note"),
-  files: text("files").array().notNull().default(sql`ARRAY[]::text[]`),
+  pdfSections: jsonb("pdf_sections").$type<PdfSection[]>().notNull().default(sql`'[]'::jsonb`),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 
@@ -49,6 +54,11 @@ export const loginSchema = z.object({
   password: z.string().min(1, "Password is required"),
 });
 
+const pdfSectionSchema = z.object({
+  heading: z.string().min(1, "Heading is required"),
+  files: z.array(z.string()),
+});
+
 export const insertTaskSchema = createInsertSchema(tasks).pick({
   fullName: true,
   whatsappNumber: true,
@@ -59,6 +69,7 @@ export const insertTaskSchema = createInsertSchema(tasks).pick({
   whatsappNumber: z.string().regex(/^\+?[1-9]\d{1,14}$/, "Please enter a valid WhatsApp number"),
   gmail: z.string().email("Please enter a valid Gmail address"),
   note: z.string().optional(),
+  pdfSections: z.array(pdfSectionSchema).optional(),
 });
 
 export type InsertUser = z.infer<typeof insertUserSchema>;
