@@ -11,12 +11,16 @@ export interface IStorage {
   deleteUser(id: string): Promise<void>;
   getAllUsers(): Promise<User[]>;
   getPendingUsers(): Promise<User[]>;
+  markUserAsSubmitted(id: string): Promise<void>;
+  resetAllSubmissionStatus(): Promise<void>;
 
   getTask(id: string): Promise<Task | undefined>;
   createTask(task: Omit<Task, "id" | "createdAt">): Promise<Task>;
   deleteTask(id: string): Promise<void>;
   getAllTasks(): Promise<Task[]>;
   getTasksByUserId(userId: string): Promise<Task[]>;
+  clearAllMemberTasks(): Promise<void>;
+  clearAllTasks(): Promise<void>;
 
   getSettings(): Promise<AppSettings>;
   updateSettings(noteFeatureEnabled: boolean, taskSubmissionEnabled: boolean): Promise<void>;
@@ -47,6 +51,7 @@ export class MemStorage implements IStorage {
       role: "admin",
       isOwner: true,
       status: "approved",
+      hasSubmittedTask: false,
       createdAt: new Date(),
     };
     this.users.set(adminId, adminUser);
@@ -152,6 +157,33 @@ export class MemStorage implements IStorage {
   async updateSettings(noteFeatureEnabled: boolean, taskSubmissionEnabled: boolean): Promise<void> {
     this.settings.noteFeatureEnabled = noteFeatureEnabled;
     this.settings.taskSubmissionEnabled = taskSubmissionEnabled;
+  }
+
+  async markUserAsSubmitted(id: string): Promise<void> {
+    const user = this.users.get(id);
+    if (user) {
+      user.hasSubmittedTask = true;
+      this.users.set(id, user);
+    }
+  }
+
+  async resetAllSubmissionStatus(): Promise<void> {
+    Array.from(this.users.values()).forEach((user) => {
+      user.hasSubmittedTask = false;
+      this.users.set(user.id, user);
+    });
+  }
+
+  async clearAllMemberTasks(): Promise<void> {
+    const memberTasks = Array.from(this.tasks.values()).filter((task) => {
+      const user = Array.from(this.users.values()).find((u) => u.id === task.userId);
+      return user && user.role === "member";
+    });
+    memberTasks.forEach((task) => this.tasks.delete(task.id));
+  }
+
+  async clearAllTasks(): Promise<void> {
+    this.tasks.clear();
   }
 }
 
