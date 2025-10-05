@@ -56,7 +56,7 @@ export const loginSchema = z.object({
 
 const pdfSectionSchema = z.object({
   heading: z.string().min(1, "Heading is required"),
-  files: z.array(z.string()),
+  files: z.array(z.string()).default([]),
 });
 
 export const insertTaskSchema = createInsertSchema(tasks).pick({
